@@ -2,7 +2,7 @@
 
 Taller de **inline assembly (Yul)** en Solidity: cómo se corresponde cada operación con un opcode de la EVM, qué comprobaciones de Solidity se pierden al bajar a ese nivel y cómo se reconstruyen a mano.
 
-Origen: Bloque 25 de la mentoría de José Cruz. El código del curso está tal cual; el endurecimiento y las extensiones están en [`PLAN.md`](PLAN.md).
+Origen: Bloque 25 de la mentoría de José Cruz. Sobre el código del curso se añadió validación del offset de memoria, marcas `memory-safe` y una batería de tests; el detalle está en [`PLAN.md`](PLAN.md).
 
 > Sin auditoría externa. Es material didáctico: no despliegues estos contratos con fondos reales. Ver [`SECURITY.md`](SECURITY.md).
 
@@ -22,6 +22,13 @@ forge build
 forge test -vvv
 ```
 
+## Tests
+
+| Capa | Fichero | Qué comprueba |
+|---|---|---|
+| Unit | [`test/unit/AssemblyTest.t.sol`](test/unit/AssemblyTest.t.sol) | Cada función, el overflow silencioso de la aritmética, los desplazamientos de 256 bits o más, el diseño de la memoria, `Error(string)` byte a byte |
+| Fuzz | [`test/fuzz/AssemblyFuzz.t.sol`](test/fuzz/AssemblyFuzz.t.sol) | Comparación diferencial: cada operación de assembly contra su equivalente en Solidity (`unchecked`, división por cero a 0, `keccak256(abi.encode(...))`, empaquetado) |
+
 ## Estado
 
-Ver [`PLAN.md`](PLAN.md). Resumen: 18 tests unitarios, cobertura de líneas por debajo del 100 %, `forge fmt` pendiente.
+57 tests (36 unitarios y 21 fuzz), 100 % de cobertura de líneas, ramas y funciones en `src/`, `forge fmt` limpio y Slither sin hallazgos de severidad low o superior (solo informativos: uso de assembly y literales largos). Sin auditoría externa.
