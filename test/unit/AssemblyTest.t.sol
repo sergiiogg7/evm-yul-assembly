@@ -211,4 +211,146 @@ contract AssemblyTest is Test {
         vm.expectRevert(AssemblyErrors.ConditionFailed.selector);
         errors.requireInAssembly(false);
     }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 7: Unchecked arithmetic wraps instead of reverting
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function test_assemblyAddWrapsOnOverflow() public view {
+        assertEq(basics.assemblyAdd(type(uint256).max, 1), 0, "max + 1 wraps to 0");
+        assertEq(basics.assemblyAdd(type(uint256).max, 2), 1, "max + 2 wraps to 1");
+    }
+
+    function test_assemblySubWrapsOnUnderflow() public view {
+        assertEq(basics.assemblySub(0, 1), type(uint256).max, "0 - 1 wraps to max");
+        assertEq(basics.assemblySub(5, 6), type(uint256).max, "5 - 6 wraps to max");
+    }
+
+    function test_assemblyMulWrapsOnOverflow() public view {
+        assertEq(basics.assemblyMul(type(uint256).max, 2), type(uint256).max - 1, "max * 2 wraps to max - 1");
+        assertEq(basics.assemblyMul(1 << 255, 2), 0, "2^255 * 2 wraps to 0");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 8: Shifts and comparisons
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function test_shiftsBeyondWordSizeGiveZero() public view {
+        assertEq(basics.shiftLeft(1, 256), 0, "shl by 256 clears the word");
+        assertEq(basics.shiftRight(type(uint256).max, 256), 0, "shr by 256 clears the word");
+        assertEq(basics.shiftLeft(1, 255), 1 << 255, "shl by 255 sets the top bit");
+    }
+
+    function test_isZero() public view {
+        assertTrue(basics.isZero(0), "0 is zero");
+        assertFalse(basics.isZero(1), "1 is not zero");
+        assertFalse(basics.isZero(type(uint256).max), "max is not zero");
+    }
+
+    function test_lessThan() public view {
+        assertTrue(basics.lessThan(1, 2), "1 < 2");
+        assertFalse(basics.lessThan(2, 2), "2 < 2 is false");
+        assertFalse(basics.lessThan(3, 2), "3 < 2 is false");
+    }
+
+    function test_greaterThan() public view {
+        assertTrue(basics.greaterThan(3, 2), "3 > 2");
+        assertFalse(basics.greaterThan(2, 2), "2 > 2 is false");
+        assertFalse(basics.greaterThan(1, 2), "1 > 2 is false");
+    }
+
+    function test_equalTo() public view {
+        assertTrue(basics.equalTo(7, 7), "7 == 7");
+        assertFalse(basics.equalTo(7, 8), "7 == 8 is false");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 9: Memory layout and offset validation
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function test_RevertWhen_writeToMemoryOffsetIsReserved() public {
+        uint256[4] memory reserved = [uint256(0x00), 0x40, 0x60, 0x7f];
+        for (uint256 i = 0; i < reserved.length; i++) {
+            vm.expectRevert(abi.encodeWithSelector(AssemblyBasics.InvalidMemoryOffset.selector, reserved[i]));
+            basics.writeToMemory(reserved[i], 1);
+        }
+    }
+
+    function test_writeToMemoryAcceptsFirstFreeOffset() public view {
+        assertEq(basics.writeToMemory(0x80, 77), 77, "0x80 is the first allowed offset");
+    }
+
+    function test_readFromMemoryShowsFreeMemoryPointer() public view {
+        // Solidity keeps the free memory pointer at 0x40; nothing is allocated yet, so it is 0x80.
+        assertEq(basics.readFromMemory(0x40), 0x80, "free memory pointer starts at 0x80");
+    }
+
+    function test_readFromMemoryUninitializedIsZero() public view {
+        assertEq(basics.readFromMemory(0x1000), 0, "untouched memory reads as zero");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 10: Environment helpers
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function test_getCodeSize() public {
+        assertEq(utils.getCodeSize(makeAddr("eoa")), 0, "EOA has no code");
+        assertEq(utils.getCodeSize(address(basics)), address(basics).code.length, "matches Solidity code.length");
+        assertGt(utils.getCodeSize(address(basics)), 0, "contract has code");
+    }
+
+    function test_getCallerAndOrigin() public {
+        address sender = makeAddr("sender");
+        address origin = makeAddr("origin");
+
+        vm.prank(sender, origin);
+        (address msgSender, address txOrigin) = utils.getCallerAndOrigin();
+
+        assertEq(msgSender, sender, "caller() is msg.sender");
+        assertEq(txOrigin, origin, "origin() is tx.origin");
+    }
+
+    function test_getCallerAndOriginWhenCalledDirectly() public {
+        address eoa = makeAddr("eoa");
+
+        vm.prank(eoa, eoa);
+        (address msgSender, address txOrigin) = utils.getCallerAndOrigin();
+
+        assertEq(msgSender, txOrigin, "an EOA call has caller == origin");
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // SECTION 11: Packing limits and hand-built Error(string)
+    // ═══════════════════════════════════════════════════════════════════════
+
+    function test_packAndUnpackLimits() public view {
+        uint256 packedMax = utils.packTwo128(type(uint128).max, type(uint128).max);
+        assertEq(packedMax, type(uint256).max, "both halves full fill the word");
+
+        uint256 onlyHigh = utils.packTwo128(type(uint128).max, 0);
+        assertEq(onlyHigh, uint256(type(uint128).max) << 128, "high half only");
+
+        (uint128 a, uint128 b) = utils.unpackTwo128(type(uint256).max);
+        assertEq(a, type(uint128).max, "high half of max");
+        assertEq(b, type(uint128).max, "low half of max");
+
+        (a, b) = utils.unpackTwo128(0);
+        assertEq(a, 0, "high half of zero");
+        assertEq(b, 0, "low half of zero");
+    }
+
+    function test_revertWithMessage() public {
+        vm.expectRevert(bytes("Assembly error"));
+        errors.revertWithMessage();
+    }
+
+    function test_revertWithMessageMatchesSolidityEncoding() public view {
+        // The 100 bytes built by hand must equal what Solidity's revert("...") would produce.
+        try errors.revertWithMessage() {
+            revert("expected a revert");
+        } catch (bytes memory data) {
+            assertEq(data, abi.encodeWithSignature("Error(string)", "Assembly error"), "hand-built Error(string)");
+            assertEq(data.length, 100, "4 + 32 + 32 + 32 bytes");
+        }
+    }
 }
