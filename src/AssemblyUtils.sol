@@ -27,7 +27,6 @@ pragma solidity 0.8.24;
 ///    - Delegate calls with precise control
 ///
 contract AssemblyUtils {
-
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 1: ENVIRONMENT INFORMATION
     // ═══════════════════════════════════════════════════════════════════════
@@ -37,7 +36,7 @@ contract AssemblyUtils {
     /// In Solidity you'd use `address(x).balance`, which compiles to the
     /// same opcode, but in assembly you have direct access.
     function getBalance(address addr) external view returns (uint256 bal) {
-        assembly {
+        assembly ("memory-safe") {
             bal := balance(addr)
         }
     }
@@ -50,7 +49,7 @@ contract AssemblyUtils {
     /// WARNING: During a constructor, a contract's extcodesize is 0!
     /// So this check is not reliable during construction.
     function getCodeSize(address addr) external view returns (uint256 size) {
-        assembly {
+        assembly ("memory-safe") {
             size := extcodesize(addr)
         }
     }
@@ -58,10 +57,11 @@ contract AssemblyUtils {
     /// @notice Check if an address is a contract
     /// @dev Returns true if extcodesize > 0.
     /// This is a very common pattern used in libraries like OpenZeppelin's
-    /// Address.isContract(). Uses `iszero(iszero(x))` to convert to bool.
+    /// Address.isContract(). Uses `gt(x, 0)` to convert the size to a bool;
+    /// `iszero(iszero(x))` would be equivalent.
     function isContract(address addr) external view returns (bool result) {
-        assembly {
-            // extcodesize returns a number, iszero(iszero(x)) normalizes to 0 or 1
+        assembly ("memory-safe") {
+            // extcodesize returns a number, gt(x, 0) normalizes it to 0 or 1
             result := gt(extcodesize(addr), 0)
         }
     }
@@ -74,7 +74,7 @@ contract AssemblyUtils {
     /// Example: EOA -> ContractA -> ContractB
     ///   In ContractB: caller() = ContractA, origin() = EOA
     function getCallerAndOrigin() external view returns (address msgSender, address txOrigin) {
-        assembly {
+        assembly ("memory-safe") {
             msgSender := caller()
             txOrigin := origin()
         }
@@ -93,10 +93,10 @@ contract AssemblyUtils {
     ///
     /// Here we hash two uint256 values packed together (64 bytes total).
     function efficientHash(uint256 a, uint256 b) external pure returns (bytes32 result) {
-        assembly {
+        assembly ("memory-safe") {
             // Use scratch space (0x00-0x3F) for hashing - Solidity reserves this area
-            mstore(0x00, a)      // Store `a` at memory position 0x00 (32 bytes)
-            mstore(0x20, b)      // Store `b` at memory position 0x20 (32 bytes)
+            mstore(0x00, a) // Store `a` at memory position 0x00 (32 bytes)
+            mstore(0x20, b) // Store `b` at memory position 0x20 (32 bytes)
             result := keccak256(0x00, 0x40) // Hash 64 bytes starting at 0x00
         }
     }
@@ -118,7 +118,7 @@ contract AssemblyUtils {
     ///   2. OR with `b` (which occupies the lower half)
     ///   Result: [aaaa...aaaa | bbbb...bbbb]
     function packTwo128(uint128 a, uint128 b) external pure returns (uint256 packed) {
-        assembly {
+        assembly ("memory-safe") {
             // Shift `a` to upper 128 bits, OR with `b` in lower 128 bits
             packed := or(shl(128, a), b)
         }
@@ -131,7 +131,7 @@ contract AssemblyUtils {
     ///
     /// The mask 0xFFFF...FFFF (128 bits) isolates only the lower half.
     function unpackTwo128(uint256 packed) external pure returns (uint128 a, uint128 b) {
-        assembly {
+        assembly ("memory-safe") {
             // Extract upper 128 bits by shifting right
             a := shr(128, packed)
             // Extract lower 128 bits by masking with 128-bit mask

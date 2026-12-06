@@ -11,7 +11,7 @@ pragma solidity 0.8.24;
 ///
 /// Solidity compiles to EVM bytecode, but sometimes you want direct
 /// control over the EVM. Inline assembly lets you write "Yul" code
-/// inside Solidity functions using the `assembly { ... }` block.
+/// inside Solidity functions using the `assembly ("memory-safe") { ... }` block.
 ///
 /// WHY USE IT?
 ///   1. Gas optimization - skip Solidity's safety checks when you know
@@ -29,6 +29,9 @@ pragma solidity 0.8.24;
 /// checks, bounds checking, etc.). Use it carefully!
 ///
 contract AssemblyBasics {
+    /// @notice Thrown when a memory write targets Solidity's reserved area (offset below 0x80)
+    /// @param offset The rejected offset
+    error InvalidMemoryOffset(uint256 offset);
 
     // ═══════════════════════════════════════════════════════════════════════
     // SECTION 1: STORAGE - Persistent Data (sstore / sload)
@@ -41,7 +44,7 @@ contract AssemblyBasics {
     ///
     /// Gas cost: ~20,000 for first write to a slot, ~5,000 for updates
     function store(uint256 slot, uint256 value) external {
-        assembly {
+        assembly ("memory-safe") {
             sstore(slot, value)
         }
     }
@@ -52,7 +55,7 @@ contract AssemblyBasics {
     ///
     /// Gas cost: ~2,100 for first read (cold), ~100 for subsequent (warm)
     function load(uint256 slot) external view returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := sload(slot)
         }
     }
@@ -69,7 +72,7 @@ contract AssemblyBasics {
     /// @notice Add two numbers: a + b
     /// @dev `add(a, b)` - If result > 2^256-1, it wraps around (no revert!)
     function assemblyAdd(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := add(a, b)
         }
     }
@@ -77,7 +80,7 @@ contract AssemblyBasics {
     /// @notice Subtract: a - b
     /// @dev `sub(a, b)` - If b > a, wraps to a huge number (no revert!)
     function assemblySub(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := sub(a, b)
         }
     }
@@ -85,7 +88,7 @@ contract AssemblyBasics {
     /// @notice Multiply: a * b
     /// @dev `mul(a, b)` - Overflow wraps silently
     function assemblyMul(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := mul(a, b)
         }
     }
@@ -93,7 +96,7 @@ contract AssemblyBasics {
     /// @notice Divide: a / b (integer division, rounds down)
     /// @dev `div(a, b)` - Division by zero returns 0 (does NOT revert!)
     function assemblyDiv(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := div(a, b)
         }
     }
@@ -101,7 +104,7 @@ contract AssemblyBasics {
     /// @notice Modulo: a % b
     /// @dev `mod(a, b)` - Modulo by zero returns 0 (does NOT revert!)
     function assemblyMod(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := mod(a, b)
         }
     }
@@ -122,7 +125,7 @@ contract AssemblyBasics {
     /// Common use: masking - extract specific bits from a value.
     /// Example: 0xFF & 0x0F = 0x0F (extract lower 4 bits)
     function bitwiseAnd(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := and(a, b)
         }
     }
@@ -132,7 +135,7 @@ contract AssemblyBasics {
     /// Common use: setting flags/bits.
     /// Example: 0xF0 | 0x0F = 0xFF
     function bitwiseOr(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := or(a, b)
         }
     }
@@ -142,7 +145,7 @@ contract AssemblyBasics {
     /// Common use: toggling bits, simple encryption.
     /// Property: a ^ b ^ b = a (XOR is its own inverse!)
     function bitwiseXor(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := xor(a, b)
         }
     }
@@ -151,7 +154,7 @@ contract AssemblyBasics {
     /// @dev `not(a)` flips every bit: 0 becomes 1, 1 becomes 0.
     /// For uint256: not(a) = type(uint256).max - a
     function bitwiseNot(uint256 a) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := not(a)
         }
     }
@@ -161,7 +164,7 @@ contract AssemblyBasics {
     /// Yul order: shl(shift, value) vs Solidity: value << shift
     /// Shifting left by N is the same as multiplying by 2^N.
     function shiftLeft(uint256 value, uint256 bits) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             // Note: Yul uses (shift, value) order, opposite of Solidity!
             result := shl(bits, value)
         }
@@ -171,7 +174,7 @@ contract AssemblyBasics {
     /// @dev `shr(bits, value)` - logical shift right (fills with zeros)
     /// Shifting right by N is the same as dividing by 2^N.
     function shiftRight(uint256 value, uint256 bits) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := shr(bits, value)
         }
     }
@@ -187,7 +190,7 @@ contract AssemblyBasics {
     /// @dev `iszero(x)` returns 1 if x == 0, else 0.
     /// Very common in assembly for boolean logic: iszero(iszero(x)) = bool(x)
     function isZero(uint256 value) external pure returns (bool result) {
-        assembly {
+        assembly ("memory-safe") {
             result := iszero(value)
         }
     }
@@ -195,7 +198,7 @@ contract AssemblyBasics {
     /// @notice Check if a < b (unsigned)
     /// @dev `lt(a, b)` returns 1 if a < b, else 0
     function lessThan(uint256 a, uint256 b) external pure returns (bool result) {
-        assembly {
+        assembly ("memory-safe") {
             result := lt(a, b)
         }
     }
@@ -203,7 +206,7 @@ contract AssemblyBasics {
     /// @notice Check if a > b (unsigned)
     /// @dev `gt(a, b)` returns 1 if a > b, else 0
     function greaterThan(uint256 a, uint256 b) external pure returns (bool result) {
-        assembly {
+        assembly ("memory-safe") {
             result := gt(a, b)
         }
     }
@@ -211,7 +214,7 @@ contract AssemblyBasics {
     /// @notice Check if a == b
     /// @dev `eq(a, b)` returns 1 if a equals b, else 0
     function equalTo(uint256 a, uint256 b) external pure returns (bool result) {
-        assembly {
+        assembly ("memory-safe") {
             result := eq(a, b)
         }
     }
@@ -232,8 +235,18 @@ contract AssemblyBasics {
 
     /// @notice Write a 32-byte value to memory at a given offset
     /// @dev `mstore(offset, value)` writes 32 bytes starting at `offset`.
-    /// We use offset >= 0x80 to avoid overwriting Solidity's reserved areas.
+    /// Offsets below 0x80 are rejected: 0x00-0x3f is scratch space, 0x40 holds the free memory
+    /// pointer and 0x60 is the zero slot. Overwriting them corrupts Solidity's own bookkeeping
+    /// (for example, `mstore(0x40, 0)` makes the next allocation overlap the reserved area).
+    ///
+    /// This block is deliberately NOT marked `("memory-safe")`: it writes to a caller-chosen
+    /// offset, so the compiler cannot assume it only touches memory it knows about. That matters
+    /// when compiling with `via_ir`, where the optimizer may move stack variables into memory.
+    /// @param offset Memory offset to write to; must be at least 0x80
+    /// @param value Word to write
+    /// @return result The word read back from `offset`
     function writeToMemory(uint256 offset, uint256 value) external pure returns (uint256 result) {
+        if (offset < 0x80) revert InvalidMemoryOffset(offset);
         assembly {
             // Write value to memory at the specified offset
             mstore(offset, value)
@@ -244,9 +257,11 @@ contract AssemblyBasics {
 
     /// @notice Read a 32-byte value from memory at a given offset
     /// @dev `mload(offset)` reads 32 bytes starting at `offset`.
-    /// Uninitialized memory is zero.
+    /// Uninitialized memory is zero. Reading below 0x80 is allowed on purpose: it is harmless and
+    /// shows Solidity's layout, e.g. `readFromMemory(0x40)` returns the free memory pointer (0x80
+    /// at the start of an external call that has allocated nothing).
     function readFromMemory(uint256 offset) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := mload(offset)
         }
     }

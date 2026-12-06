@@ -27,7 +27,6 @@ pragma solidity 0.8.24;
 /// and are more gas-efficient because they skip string encoding.
 ///
 contract AssemblyErrors {
-
     // ─── Custom Errors ─────────────────────────────
     error Overflow();
     error ConditionFailed();
@@ -46,7 +45,7 @@ contract AssemblyErrors {
     ///   0x24: length      (string byte length)
     ///   0x44: string data (padded to 32 bytes)
     function revertWithMessage() external pure {
-        assembly {
+        assembly ("memory-safe") {
             // Store the Error(string) selector at position 0x00
             // We store it as a full 32-byte word, so the selector occupies bytes 0-3
             mstore(0x00, 0x08c379a000000000000000000000000000000000000000000000000000000000)
@@ -72,7 +71,7 @@ contract AssemblyErrors {
     /// Custom error encoding is simpler and cheaper than Error(string):
     ///   Just the 4-byte selector, no string data needed.
     function requireInAssembly(bool condition) external pure {
-        assembly {
+        assembly ("memory-safe") {
             // if condition is false (iszero returns 1)...
             if iszero(condition) {
                 // Store ConditionFailed() selector
@@ -96,7 +95,7 @@ contract AssemblyErrors {
     /// @dev How to detect overflow: if a + b < a, it overflowed.
     /// In assembly: add(a, b) wraps on overflow, so if result < a, it wrapped.
     function safeAdd(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := add(a, b)
             // If result < a, overflow occurred (b was positive but result wrapped)
             if lt(result, a) {
@@ -111,11 +110,11 @@ contract AssemblyErrors {
     /// @dev How to detect overflow: if a != 0 and a * b / a != b, it overflowed.
     /// Special case: if a == 0, result is 0 (no overflow possible).
     function safeMul(uint256 a, uint256 b) external pure returns (uint256 result) {
-        assembly {
+        assembly ("memory-safe") {
             result := mul(a, b)
             // Check: if a != 0 AND result / a != b, then overflow
             if and(
-                iszero(iszero(a)),        // a != 0
+                iszero(iszero(a)), // a != 0
                 iszero(eq(div(result, a), b)) // result / a != b
             ) {
                 mstore(0x00, 0x35278d1200000000000000000000000000000000000000000000000000000000)
